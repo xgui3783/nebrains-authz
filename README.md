@@ -103,8 +103,6 @@ All configuration is via environment variables.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `KEYCLOAK_CLIENT_ID` | Keycloak client ID for oauth2-proxy; checked against the token's `azp`. **Required.** | — |
-| `KEYCLOAK_AUDIENCE` | Optionally require this `aud` claim. | unset |
 | `NEBRAINS_AUTHZ_OAUTH_ENDPOINT` | oauth2-proxy base URL. | `http://oauth2-proxy:4180` |
 | `NEBRAINS_AUTHZ_IAM_ENDPOINT` | EBRAINS IAM (Keycloak) realm URL. | `https://iam.ebrains.eu/auth/realms/hbp` |
 | `NEBRAINS_AUTHZ_IDM_ENDPOINT` | EBRAINS IDM URL (Teams / Groups lookup). | `https://idm.ebrains.eu` |

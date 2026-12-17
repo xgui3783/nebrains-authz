@@ -12,6 +12,18 @@ dependencies = [
     "pyjwt",
 ]
 
+[project.optional-dependencies]
+# OpenTelemetry: auto-instrumentation via the `opentelemetry-instrument`
+# wrapper. `distro` provides that wrapper; the instrumentations cover the
+# FastAPI app and the outbound httpx clients. Configured via OTEL_* env vars.
+# Install with `uv sync --extra otel` / `pip install .[otel]`.
+otel = [
+    "opentelemetry-distro",
+    "opentelemetry-exporter-otlp",
+    "opentelemetry-instrumentation-fastapi",
+    "opentelemetry-instrumentation-httpx",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

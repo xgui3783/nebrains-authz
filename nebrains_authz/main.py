@@ -36,14 +36,6 @@ from .config import (
 from .const import Identity, EBClientsTuple, verify_token
 
 
-# Keycloak's client ID for oauth2-proxy. Checked against the token's "azp" claim,
-# so tokens issued to other clients in the realm are refused.
-KEYCLOAK_CLIENT_ID = os.environ["KEYCLOAK_CLIENT_ID"]
-# Optional: also require this "aud". Keycloak only adds your client to "aud" if you
-# configure an Audience mapper; by default "aud" is often just "account".
-KEYCLOAK_AUDIENCE = os.environ.get("KEYCLOAK_AUDIENCE") or None
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Build the long-lived EBRAINS clients once, tear them down at shutdown."""
