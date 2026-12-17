@@ -8,7 +8,7 @@ import jwt
 from jwt import PyJWKClient, PyJWTError, PyJWKClientConnectionError
 
 from .exceptions import Unauthenticated
-from .config import NEBRAINS_AUTHZ_AUD, NEBRAINS_AUTHZ_IAM_ENDPOINT
+from .config import NEBRAINS_AUTHZ_AUD, NEBRAINS_AUTHZ_IDM_ENDPOINT
 
 @dataclass
 class Team:
@@ -62,7 +62,7 @@ class EBClientsTuple(NamedTuple):
 
     async def get_teams(self, token: str):
         username = self._get_username(token)
-        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IAM_ENDPOINT}/teams", params={
+        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/teams", params={
             "username": username
         })
         resp.raise_for_status()
@@ -71,7 +71,7 @@ class EBClientsTuple(NamedTuple):
 
     async def get_groups(self, token: str):
         username = self._get_username(token)
-        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IAM_ENDPOINT}/groups", params={
+        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/groups", params={
             "username": username
         })
         resp.raise_for_status()
