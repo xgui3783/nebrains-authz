@@ -66,10 +66,9 @@ class EBClientsTuple(NamedTuple):
     async def get_teams(self, token: str):
         username = self._get_username(token)
         resp = await self.idm_client.get(
-            f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/teams", params={"username": username}
-            headers={
-                "Authorization": f"Bearer {token}"
-            },
+            f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/teams",
+            params={"username": username},
+            headers={"Authorization": f"Bearer {token}"},
         )
         resp.raise_for_status()
         return [Team(**v) for v in resp.json()]
@@ -79,9 +78,7 @@ class EBClientsTuple(NamedTuple):
         resp = await self.idm_client.get(
             f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/groups",
             params={"username": username},
-            headers={
-                "Authorization": f"Bearer {token}"
-            },
+            headers={"Authorization": f"Bearer {token}"},
         )
         resp.raise_for_status()
         return [Group(**v) for v in resp.json()]
