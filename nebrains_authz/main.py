@@ -157,7 +157,8 @@ def authorize(who: Identity, method: str, path: str) -> bool:
 async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     try:
         who, cookies = await authenticate(request, client_tuple)
-    except Unauthenticated:
+    except Unauthenticated as e:
+        print("Unauthenticated:", e)
         # Traefik mode
         if NEBRAINS_AUTHZ_SIGNIN_URL:
             rd = (f'{request.headers.get("x-forwarded-proto","https")}://'
