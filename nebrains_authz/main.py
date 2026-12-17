@@ -13,11 +13,10 @@ Requires oauth2-proxy with --set-xauthrequest and --pass-access-token.
 """
 
 import asyncio
-import os
 from contextlib import asynccontextmanager, AsyncExitStack
-from typing import Any, Annotated
+from typing import Annotated
+from urllib.parse import quote
 
-import httpx
 from httpx import AsyncClient
 import jwt
 from fastapi import FastAPI, Request, Response, Depends
@@ -32,6 +31,7 @@ from .config import (
     NEBRAINS_AUTHZ_ALLOW_GROUP,
     NEBRAINS_AUTHZ_TIMEOUT,
     NEBRAINS_AUTHZ_REDIS,
+    NEBRAINS_AUTHZ_SIGNIN_URL,
 )
 from .const import Identity, EBClientsTuple, verify_token
 
@@ -158,6 +158,13 @@ async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     try:
         who, cookies = await authenticate(request, client_tuple)
     except Unauthenticated:
+        # Traefik mode
+        if NEBRAINS_AUTHZ_SIGNIN_URL:
+            rd = (f'{request.headers.get("x-forwarded-proto","https")}://'
+                  f'{request.headers.get("x-forwarded-host","")}'
+                  f'{request.headers.get("x-forwarded-uri","/")}')
+            loc = f"{NEBRAINS_AUTHZ_SIGNIN_URL}?rd={quote(rd, safe='')}"
+            return Response(status_code=302, headers={"Location": loc})
         return Response(status_code=401)
 
     method = request.headers.get("x-original-method", "")
