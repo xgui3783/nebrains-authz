@@ -10,12 +10,14 @@ from jwt import PyJWKClient, PyJWTError, PyJWKClientConnectionError
 from .exceptions import Unauthenticated
 from .config import NEBRAINS_AUTHZ_AUD, NEBRAINS_AUTHZ_IDM_ENDPOINT
 
+
 @dataclass
 class Team:
     id: str
     name: str
     title: str
     description: str
+
 
 @dataclass
 class Group:
@@ -24,6 +26,7 @@ class Group:
     description: str
     acceptMembershipRequest: bool
 
+
 @dataclass
 class Identity:
     user: str
@@ -31,17 +34,16 @@ class Identity:
     groups: set[str]
     realm_roles: set[str]
     client_roles: dict[str, set[str]]  # {client_id: {role, ...}}
-    
+
     teams_set: set[str]
     idm_groups_set: set[str]
 
     claims: dict[str, Any] = field(repr=False)  # everything else in the token
     token: str = field(repr=False)
-    
 
     def has_client_role(self, client_id: str, role: str) -> bool:
         return role in self.client_roles.get(client_id, set())
-    
+
 
 class EBClientsTuple(NamedTuple):
     iam_client: AsyncClient
@@ -55,28 +57,35 @@ class EBClientsTuple(NamedTuple):
     @staticmethod
     def _get_username(token: str):
         _header, body, _sig, *_rest = token.split(".")
-        
-        body_json = json.loads(b64decode(body.encode("utf-8") + b"====").decode("utf-8"))
-        return body_json["preferred_username"]
 
+        body_json = json.loads(
+            b64decode(body.encode("utf-8") + b"====").decode("utf-8")
+        )
+        return body_json["preferred_username"]
 
     async def get_teams(self, token: str):
         username = self._get_username(token)
-        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/teams", params={
-            "username": username
-        })
+        resp = await self.idm_client.get(
+            f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/teams", params={"username": username}
+            headers={
+                "Authorization": f"Bearer {token}"
+            },
+        )
         resp.raise_for_status()
         return [Team(**v) for v in resp.json()]
-        
 
     async def get_groups(self, token: str):
         username = self._get_username(token)
-        resp = await self.idm_client.get(f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/groups", params={
-            "username": username
-        })
+        resp = await self.idm_client.get(
+            f"{NEBRAINS_AUTHZ_IDM_ENDPOINT}/groups",
+            params={"username": username},
+            headers={
+                "Authorization": f"Bearer {token}"
+            },
+        )
         resp.raise_for_status()
         return [Group(**v) for v in resp.json()]
-        
+
 
 def verify_token(token: str, client_tuple: EBClientsTuple):
     """Check signature, expiry, issuer and audience; return the claims. Blocking (may fetch keys)."""
@@ -98,7 +107,7 @@ def verify_token(token: str, client_tuple: EBClientsTuple):
         raise  # Keycloak unreachable: let it become a 500, never a pass
     except PyJWTError as e:
         raise Unauthenticated(f"invalid token: {e}") from e
-    
+
     # if claims.get("azp") != KEYCLOAK_CLIENT_ID:
     #     raise Unauthenticated(f"token issued to {claims.get('azp')!r}, not our client")
     if (
