@@ -34,11 +34,13 @@ from .config import (
     NEBRAINS_AUTHZ_SIGNIN_URL,
 )
 from .const import Identity, EBClientsTuple, verify_token
+from .log import logger, configure_logging
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Build the long-lived EBRAINS clients once, tear them down at shutdown."""
+    configure_logging()
     async with AsyncExitStack() as stack:
         iam_client = await stack.enter_async_context(
             AsyncClient(
@@ -158,7 +160,7 @@ async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     try:
         who, cookies = await authenticate(request, client_tuple)
     except Unauthenticated as e:
-        print("Unauthenticated:", e)
+        logger.info("authz denied (unauthenticated): %s", e)
         # Traefik mode
         if NEBRAINS_AUTHZ_SIGNIN_URL:
             rd = (f'{request.headers.get("x-forwarded-proto","https")}://'

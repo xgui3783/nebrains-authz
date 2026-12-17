@@ -9,6 +9,7 @@ from jwt import PyJWKClient, PyJWTError, PyJWKClientConnectionError
 
 from .exceptions import Unauthenticated
 from .config import NEBRAINS_AUTHZ_AUD, NEBRAINS_AUTHZ_IDM_ENDPOINT
+from .log import logger
 
 
 @dataclass
@@ -91,7 +92,8 @@ def verify_token(token: str, client_tuple: EBClientsTuple):
         claims = jwt.decode(
             token,
             key.key,
-            algorithms=["RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256"],
+            algorithms=["RS256", "RS384", "RS512", "PS256", "PS384", "PS512",
+                        "ES256", "ES384", "ES512", "EdDSA"],
             issuer=client_tuple.iam_issuer,
             audience=NEBRAINS_AUTHZ_AUD,
             options={
@@ -103,6 +105,7 @@ def verify_token(token: str, client_tuple: EBClientsTuple):
     except PyJWKClientConnectionError:
         raise  # Keycloak unreachable: let it become a 500, never a pass
     except PyJWTError as e:
+        logger.warning("verify_token rejected: %s", e)
         raise Unauthenticated(f"invalid token: {e}") from e
 
     # if claims.get("azp") != KEYCLOAK_CLIENT_ID:
@@ -110,5 +113,6 @@ def verify_token(token: str, client_tuple: EBClientsTuple):
     if (
         claims.get("typ", "Bearer") != "Bearer"
     ):  # Keycloak marks access tokens typ=Bearer
+        logger.warning("verify_token rejected: typ=%r", claims.get("typ"))
         raise Unauthenticated("not an access token")
     return claims

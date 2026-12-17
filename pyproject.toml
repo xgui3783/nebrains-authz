@@ -9,7 +9,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "httpx",
-    "pyjwt",
+    "pyjwt[crypto]",  # [crypto] pulls in `cryptography`, required for RS/ES/PS/EdDSA verification
 ]
 
 [project.optional-dependencies]
