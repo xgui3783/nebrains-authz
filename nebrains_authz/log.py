@@ -3,6 +3,10 @@
 Import the shared ``logger`` anywhere (``from .log import logger``) and call
 ``configure_logging()`` once at startup (done in the app lifespan). The level is
 set by ``NEBRAINS_AUTHZ_LOG_LEVEL`` (default ``INFO``).
+
+Records propagate to the root logger on purpose: that is where
+``opentelemetry-instrument`` attaches its OTLP log handler, so propagation is
+what lets our logs be forwarded (e.g. to Loki) when OTel is enabled.
 """
 
 import logging
@@ -15,10 +19,14 @@ _configured = False
 
 
 def configure_logging() -> None:
-    """Give our logger a handler so it prints under uvicorn or standalone.
+    """Set our level and ensure records reach stdout (and any OTLP handler).
 
-    Idempotent. When running under uvicorn we reuse its handler (so our lines
-    share the server's format); otherwise we attach a plain stream handler.
+    Idempotent. We keep ``propagate = True`` so records flow to the root logger,
+    where both our stdout handler and the OTLP log handler installed by
+    ``opentelemetry-instrument`` live. uvicorn configures its own loggers but not
+    the root logger, so we add the stdout handler to root ourselves — without
+    lowering the root level, so noisy third-party INFO logs stay quiet while our
+    records (gated by our own level) still print.
     """
     global _configured
     if _configured:
@@ -26,16 +34,13 @@ def configure_logging() -> None:
     _configured = True
 
     logger.setLevel(NEBRAINS_AUTHZ_LOG_LEVEL)
+    logger.propagate = True
 
-    uvicorn_error = logging.getLogger("uvicorn.error")
-    if uvicorn_error.handlers:
-        logger.handlers = uvicorn_error.handlers
-    else:
+    root = logging.getLogger()
+    if not any(getattr(h, "_nebrains_authz", False) for h in root.handlers):
         handler = logging.StreamHandler()
         handler.setFormatter(
             logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s")
         )
-        logger.addHandler(handler)
-
-    # Our logger owns its output; don't double-log through the root logger.
-    logger.propagate = False
+        handler._nebrains_authz = True  # mark so we don't add a duplicate
+        root.addHandler(handler)
