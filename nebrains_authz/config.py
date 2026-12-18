@@ -1,6 +1,14 @@
 import os
+from pathlib import Path
 
 NEBRAINS_AUTHZ_OAUTH_ENDPOINT = os.getenv("NEBRAINS_AUTHZ_OAUTH_ENDPOINT", "http://oauth2-proxy:4180")
+
+# Directory served for static assets (the 403 page, images, ...). Defaults to
+# the one shipped in the package; override to point at a mounted directory
+# (e.g. a Helm ConfigMap) to customise the pages without rebuilding the image.
+NEBRAINS_AUTHZ_STATIC_DIR = Path(
+    os.getenv("NEBRAINS_AUTHZ_STATIC_DIR") or (Path(__file__).parent / "static")
+)
 
 NEBRAINS_AUTHZ_AUD = os.getenv("NEBRAINS_AUTHZ_AUD")
 NEBRAINS_AUTHZ_IAM_ENDPOINT = os.getenv("NEBRAINS_AUTHZ_IAM_ENDPOINT", "https://iam.ebrains.eu/auth/realms/hbp")

@@ -30,3 +30,12 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["nebrains_authz"]
+# Ship static resources (403 page, and any images/assets we add later) in the
+# wheel. Hatchling includes package data by default, but we pin it explicitly
+# so non-.py files under static/ are never dropped.
+force-include = { "nebrains_authz/static" = "nebrains_authz/static" }
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "nebrains_authz",
+]

@@ -20,6 +20,7 @@ from urllib.parse import quote
 from httpx import AsyncClient
 import jwt
 from fastapi import FastAPI, Request, Response, Depends
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from .exceptions import Unauthenticated
@@ -32,6 +33,7 @@ from .config import (
     NEBRAINS_AUTHZ_TIMEOUT,
     NEBRAINS_AUTHZ_REDIS,
     NEBRAINS_AUTHZ_SIGNIN_URL,
+    NEBRAINS_AUTHZ_STATIC_DIR,
 )
 from .const import Identity, EBClientsTuple, verify_token
 from .log import logger, configure_logging
@@ -79,6 +81,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+def forbidden_response() -> FileResponse:
+    """The branded 403 page. Traefik relays this non-2xx body verbatim to the
+    client; nginx can serve it via `error_page 403 /forbidden`."""
+    return FileResponse(NEBRAINS_AUTHZ_STATIC_DIR / "forbidden.html", status_code=403)
 
 
 def eb_clients(request: Request) -> EBClientsTuple:
@@ -173,7 +181,7 @@ async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     method = request.headers.get("x-original-method", "")
     path = request.headers.get("x-original-path", "")
     if not authorize(who, method, path):
-        return Response(status_code=403)
+        return forbidden_response()
 
     resp = Response(status_code=200)
     resp.headers["X-User"] = who.user
@@ -183,6 +191,12 @@ async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     for c in cookies:  # refreshed session cookie, if oauth2-proxy issued one
         resp.headers.append("Set-Cookie", c)
     return resp
+
+
+@app.get("/forbidden")
+async def forbidden() -> FileResponse:
+    """Static 403 page, served e.g. via nginx `error_page 403 /forbidden`."""
+    return forbidden_response()
 
 
 @app.get("/healthz")

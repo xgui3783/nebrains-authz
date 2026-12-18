@@ -1,0 +1,13 @@
+{{- if .Values.authz.forbiddenPage }}
+# Optional override for the branded 403 page. Mounted into the authz pod at
+# /etc/nebrains-authz/static, which NEBRAINS_AUTHZ_STATIC_DIR points at.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-static
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+data:
+  forbidden.html: |-
+    {{- .Values.authz.forbiddenPage | nindent 4 }}
+{{- end }}

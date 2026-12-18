@@ -24,6 +24,15 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "nebrains-authz.fullname" . }}-config
+          {{- if .Values.authz.forbiddenPage }}
+          env:
+            - name: NEBRAINS_AUTHZ_STATIC_DIR
+              value: /etc/nebrains-authz/static
+          volumeMounts:
+            - name: static
+              mountPath: /etc/nebrains-authz/static
+              readOnly: true
+          {{- end }}
           readinessProbe:
             httpGet:
               path: /healthz
@@ -34,6 +43,12 @@ spec:
               port: 8000
           resources:
             {{- toYaml .Values.authz.resources | nindent 12 }}
+      {{- if .Values.authz.forbiddenPage }}
+      volumes:
+        - name: static
+          configMap:
+            name: {{ include "nebrains-authz.fullname" . }}-static
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

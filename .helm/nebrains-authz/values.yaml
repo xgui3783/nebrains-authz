@@ -55,6 +55,10 @@ authz:
   # "Add to access token" on), or every request loops. Usually your client_id.
   aud: ""
   logLevel: INFO
+  # Optional override for the branded 403 page. When set, the HTML is rendered
+  # into a ConfigMap, mounted into the authz pod and served instead of the
+  # image's default — no rebuild needed. Leave empty to use the built-in page.
+  forbiddenPage: ""
   resources:
     limits: {cpu: 200m, memory: 256Mi, ephemeral-storage: 64Mi}
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}

@@ -42,6 +42,7 @@ Render locally first: `helm template my-release ./.helm/nebrains-authz -n my-nam
 | Ingress `*-auth` | `authPathPrefix` → oauth2-proxy (public). |
 | Ingress `*-main` | `appPath` → upstream, gated by `*-fwd-auth`. |
 | Secret `*-secret` | Only when `oauth2Proxy.existingSecret` is empty. |
+| ConfigMap `*-static` | Only when `authz.forbiddenPage` is set — the overridden 403 page. |
 
 ## Key values
 
@@ -62,3 +63,15 @@ itself (no Traefik `errors` middleware), and the login prefix is handled with
 
 > **`authz.aud`:** if set, your Keycloak client must add that audience to the
 > **access token**, or you get a login ↔ `/authz` redirect loop.
+
+The `403` forbidden page ships in the image and is served by authz on a denied
+`/authz` (Traefik relays the non-2xx body verbatim, so no `errors` middleware is
+needed). To rebrand it without rebuilding the image, set `authz.forbiddenPage`
+to your HTML — the chart mounts it over the app's static dir via
+`NEBRAINS_AUTHZ_STATIC_DIR`:
+
+```yaml
+authz:
+  forbiddenPage: |
+    <!doctype html><html><body><h1>No entry</h1></body></html>
+```
