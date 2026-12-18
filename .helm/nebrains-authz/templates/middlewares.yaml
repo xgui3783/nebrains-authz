@@ -1,0 +1,34 @@
+{{- if .Values.traefik.enabled }}
+# Strip the auth path prefix so oauth2-proxy still sees its fixed `/oauth2/*`.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-stripprefix
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+spec:
+  stripPrefix:
+    prefixes:
+      - {{ .Values.authPathPrefix | quote }}
+---
+# ForwardAuth to nebrains-authz. The address is fully-qualified on purpose:
+# Traefik resolves it from its own namespace, so a bare service name would fail.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-fwd-auth
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+spec:
+  forwardAuth:
+    address: {{ printf "http://%s.%s.svc.cluster.local:8000/authz" (include "nebrains-authz.authz.fullname" .) .Release.Namespace | quote }}
+    authRequestHeaders:
+      - Cookie
+      - Authorization
+    authResponseHeaders:
+      - X-User
+      - X-Email
+      - X-Groups
+      - X-Roles
+      - Set-Cookie
+{{- end }}

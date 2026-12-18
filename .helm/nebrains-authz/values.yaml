@@ -1,0 +1,105 @@
+# Default values for the nebrains-authz chart.
+#
+# This deploys oauth2-proxy and nebrains-authz as siblings and wires Traefik's
+# ForwardAuth middleware in front of an existing upstream Service. Redis and the
+# upstream app are expected to exist already; this chart does not create them.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Public host served by the ingress.
+host: my-host.co
+
+# Path (Prefix) under which the *guarded* upstream app is served.
+appPath: /my-app-path
+
+# Path (Prefix) under which oauth2-proxy's login endpoints are exposed. The
+# chart routes this prefix to oauth2-proxy and strips it with a Traefik
+# StripPrefix, so oauth2-proxy still serves its fixed `/oauth2/*` internally.
+# Callback/sign-in URLs are derived as `https://<host><authPathPrefix>/oauth2/...`.
+authPathPrefix: /my-auth-path
+
+tls:
+  # Existing TLS secret for `host`.
+  secretName: my-tls-secret
+
+ingress:
+  enabled: true
+  className: traefik
+
+# Traefik middlewares (StripPrefix + ForwardAuth). Disable if you wire routing
+# yourself.
+traefik:
+  enabled: true
+
+# The existing upstream app that gets guarded.
+upstream:
+  service: my-service
+  port: 8080
+
+# nebrains-authz image + settings.
+image:
+  repository: ghcr.io/xgui3783/nebrains-authz
+  tag: latest
+  pullPolicy: IfNotPresent
+
+authz:
+  replicas: 1
+  iamEndpoint: https://iam.ebrains.eu/auth/realms/hbp
+  idmEndpoint: https://idm.ebrains.eu
+  # Comma-separated EBRAINS Teams / IDM Groups allowed in.
+  allowTeam: "interactive-atlas-viewer,reference-atlas-data"
+  allowGroup: ""
+  # Optional: enforce the access-token audience. If set, your Keycloak client
+  # MUST add this value to the *access token* audience (an Audience mapper with
+  # "Add to access token" on), or every request loops. Usually your client_id.
+  aud: ""
+  logLevel: INFO
+  resources:
+    limits: {cpu: 200m, memory: 256Mi, ephemeral-storage: 64Mi}
+    requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
+
+oauth2Proxy:
+  image: quay.io/oauth2-proxy/oauth2-proxy:v7.5.1
+  replicas: 1
+  provider: oidc
+  emailDomains: "*"
+  cookieName: _oauth2_proxy
+  cookieRefresh: "4m"
+  # EBRAINS tokens carry the realm's shared resource audiences rather than your
+  # client_id. Either list them here, or (cleaner) add a Keycloak Audience mapper
+  # for your client_id and leave this empty.
+  extraAudiences: "jupyterhub,tutorialOidcApi,xwiki,jupyterhub-jsc"
+  # Extra raw OAUTH2_PROXY_* entries merged into the ConfigMap.
+  extraEnv: {}
+
+  # Secret holding OAUTH2_PROXY_CLIENT_ID / _CLIENT_SECRET / _COOKIE_SECRET.
+  # Reference an existing one (recommended)...
+  existingSecret: authz-secret
+  # ...or leave existingSecret empty and provide values here to have the chart
+  # create the Secret (keep these out of version control):
+  secret:
+    clientId: ""
+    clientSecret: ""
+    cookieSecret: ""   # 32 random bytes, base64url
+
+  resources:
+    limits: {cpu: 200m, memory: 256Mi, ephemeral-storage: 64Mi}
+    requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
+
+keycloak:
+  issuerUrl: https://iam.ebrains.eu/auth/realms/hbp
+  scope: "openid email profile team"
+
+# External redis for oauth2-proxy's session store (must already exist).
+redis:
+  connectionUrl: redis://redis:6379
+
+# Forward nebrains-authz logs to an OTLP endpoint (e.g. Loki v3). Logs only —
+# traces/metrics are disabled. Requires the image's `otel` extra (it ships it).
+otel:
+  enabled: false
+  serviceName: my-authz
+  logsEndpoint: http://loki.my-monitoring-namespace.svc.cluster.local:3100/otlp/v1/logs
+  # For multi-tenant Loki (auth_enabled: true): "X-Scope-OrgID=<tenant>"
+  headers: ""

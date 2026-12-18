@@ -1,0 +1,19 @@
+apiVersion: v2
+name: nebrains-authz
+description: >-
+  oauth2-proxy + nebrains-authz forward-auth for an EBRAINS Keycloak realm,
+  wired up behind Traefik (ForwardAuth middleware + path-based ingress).
+type: application
+version: 0.1.0
+appVersion: "latest"
+home: https://github.com/xgui3783/nebrains-authz
+sources:
+  - https://github.com/xgui3783/nebrains-authz
+keywords:
+  - oauth2-proxy
+  - forwardauth
+  - traefik
+  - keycloak
+  - ebrains
+maintainers:
+  - name: xgui3783

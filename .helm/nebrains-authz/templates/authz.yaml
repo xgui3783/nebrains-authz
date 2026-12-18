@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nebrains-authz.authz.fullname" . }}
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+    app.kubernetes.io/component: authz
+spec:
+  replicas: {{ .Values.authz.replicas }}
+  selector:
+    matchLabels:
+      {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "authz") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "authz") | nindent 8 }}
+    spec:
+      containers:
+        - name: authz
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "nebrains-authz.fullname" . }}-config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          resources:
+            {{- toYaml .Values.authz.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nebrains-authz.authz.fullname" . }}
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+    app.kubernetes.io/component: authz
+spec:
+  selector:
+    {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "authz") | nindent 4 }}
+  ports:
+    - port: 8000
+      targetPort: 8000

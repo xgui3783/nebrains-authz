@@ -1,0 +1,34 @@
+nebrains-authz is deployed.
+
+Guarded app:   https://{{ .Values.host }}{{ .Values.appPath }}
+Login base:    {{ include "nebrains-authz.authBaseUrl" . }}/oauth2/
+
+Before it works end to end, confirm:
+
+1. Keycloak client redirect URI allow-list includes:
+     {{ include "nebrains-authz.authBaseUrl" . }}/oauth2/callback
+{{- if .Values.authz.aud }}
+2. Your Keycloak client adds "{{ .Values.authz.aud }}" to the ACCESS token
+   audience (Audience mapper, "Add to access token" ON) — authz.aud is set,
+   so a missing access-token audience causes a redirect loop.
+{{- else }}
+2. oauth2-proxy accepts the token audience (via oauth2Proxy.extraAudiences or a
+   Keycloak Audience mapper for your client_id).
+{{- end }}
+3. Redis ({{ .Values.redis.connectionUrl }}) and the upstream Service
+   ({{ .Values.upstream.service }}:{{ .Values.upstream.port }}) already exist in
+   namespace {{ .Release.Namespace }}.
+{{- if not .Values.oauth2Proxy.existingSecret }}
+4. The chart created Secret {{ include "nebrains-authz.secretName" . }} from values —
+   rotate OAUTH2_PROXY_COOKIE_SECRET for production.
+{{- else }}
+4. Secret {{ .Values.oauth2Proxy.existingSecret }} exists and holds
+   OAUTH2_PROXY_CLIENT_ID / _CLIENT_SECRET / _COOKIE_SECRET.
+{{- end }}
+
+Test from a fresh/incognito session (browsers cache a prior 301 permanent redirect).
+{{- if .Values.otel.enabled }}
+
+Logs are forwarded to {{ .Values.otel.logsEndpoint }}
+(query: {service_name="{{ .Values.otel.serviceName }}"}).
+{{- end }}

@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-config
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+data:
+  # --- oauth2-proxy ---
+  OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
+  OAUTH2_PROXY_REVERSE_PROXY: "true"
+  OAUTH2_PROXY_PROVIDER: {{ .Values.oauth2Proxy.provider | quote }}
+  OAUTH2_PROXY_OIDC_ISSUER_URL: {{ .Values.keycloak.issuerUrl | quote }}
+  OAUTH2_PROXY_SCOPE: {{ .Values.keycloak.scope | quote }}
+  OAUTH2_PROXY_EMAIL_DOMAINS: {{ .Values.oauth2Proxy.emailDomains | quote }}
+  OAUTH2_PROXY_SET_XAUTHREQUEST: "true"      # emits X-Auth-Request-* headers
+  OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"     # + X-Auth-Request-Access-Token for authz
+  OAUTH2_PROXY_COOKIE_REFRESH: {{ .Values.oauth2Proxy.cookieRefresh | quote }}
+  OAUTH2_PROXY_COOKIE_NAME: {{ .Values.oauth2Proxy.cookieName | quote }}
+  OAUTH2_PROXY_COOKIE_PATH: "/"
+  OAUTH2_PROXY_COOKIE_SECURE: "true"
+  OAUTH2_PROXY_COOKIE_SAMESITE: "lax"        # the OIDC callback is cross-site
+  OAUTH2_PROXY_SESSION_STORE_TYPE: "redis"
+  OAUTH2_PROXY_REDIS_CONNECTION_URL: {{ .Values.redis.connectionUrl | quote }}
+  OAUTH2_PROXY_UPSTREAMS: "static://202"     # auth-only; Traefik does the proxying
+  OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+  OAUTH2_PROXY_WHITELIST_DOMAINS: {{ .Values.host | quote }}
+  OAUTH2_PROXY_REDIRECT_URL: {{ printf "%s/oauth2/callback" (include "nebrains-authz.authBaseUrl" .) | quote }}
+  {{- with .Values.oauth2Proxy.extraAudiences }}
+  OAUTH2_PROXY_OIDC_EXTRA_AUDIENCES: {{ . | quote }}
+  {{- end }}
+  {{- range $k, $v := .Values.oauth2Proxy.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+
+  # --- nebrains-authz ---
+  NEBRAINS_AUTHZ_OAUTH_ENDPOINT: {{ printf "http://%s:4180" (include "nebrains-authz.oauth2proxy.fullname" .) | quote }}
+  NEBRAINS_AUTHZ_IAM_ENDPOINT: {{ .Values.authz.iamEndpoint | quote }}
+  NEBRAINS_AUTHZ_IDM_ENDPOINT: {{ .Values.authz.idmEndpoint | quote }}
+  # Traefik can't turn a 401 into a login redirect, so authz emits the 302 itself:
+  NEBRAINS_AUTHZ_SIGNIN_URL: {{ printf "%s/oauth2/sign_in" (include "nebrains-authz.authBaseUrl" .) | quote }}
+  NEBRAINS_AUTHZ_LOG_LEVEL: {{ .Values.authz.logLevel | quote }}
+  {{- with .Values.authz.allowTeam }}
+  NEBRAINS_AUTHZ_ALLOW_TEAM: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.authz.allowGroup }}
+  NEBRAINS_AUTHZ_ALLOW_GROUP: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.authz.aud }}
+  NEBRAINS_AUTHZ_AUD: {{ . | quote }}
+  {{- end }}
+
+  # --- OpenTelemetry (nebrains-authz only; oauth2-proxy ignores these) ---
+  {{- if .Values.otel.enabled }}
+  OTEL_TRACES_EXPORTER: "none"
+  OTEL_METRICS_EXPORTER: "none"
+  OTEL_LOGS_EXPORTER: "otlp"
+  OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: "http/protobuf"
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: {{ .Values.otel.logsEndpoint | quote }}
+  OTEL_SERVICE_NAME: {{ .Values.otel.serviceName | quote }}
+  {{- with .Values.otel.headers }}
+  OTEL_EXPORTER_OTLP_LOGS_HEADERS: {{ . | quote }}
+  {{- end }}
+  {{- else }}
+  OTEL_SDK_DISABLED: "true"
+  {{- end }}

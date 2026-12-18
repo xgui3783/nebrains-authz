@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nebrains-authz.oauth2proxy.fullname" . }}
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+    app.kubernetes.io/component: oauth2-proxy
+spec:
+  replicas: {{ .Values.oauth2Proxy.replicas }}
+  selector:
+    matchLabels:
+      {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "oauth2-proxy") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "oauth2-proxy") | nindent 8 }}
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: {{ .Values.oauth2Proxy.image | quote }}
+          ports:
+            - containerPort: 4180
+          envFrom:
+            - configMapRef:
+                name: {{ include "nebrains-authz.fullname" . }}-config
+            - secretRef:
+                name: {{ include "nebrains-authz.secretName" . }}
+          resources:
+            {{- toYaml .Values.oauth2Proxy.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nebrains-authz.oauth2proxy.fullname" . }}
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+    app.kubernetes.io/component: oauth2-proxy
+spec:
+  selector:
+    {{- include "nebrains-authz.selectorLabels" (dict "root" . "component" "oauth2-proxy") | nindent 4 }}
+  ports:
+    - port: 4180
+      targetPort: 4180

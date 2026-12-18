@@ -1,0 +1,58 @@
+{{- if .Values.ingress.enabled }}
+# Auth ingress: login endpoints under authPathPrefix -> oauth2-proxy (prefix stripped).
+# Public (no forward-auth) so the OIDC callback can complete.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-auth
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      {{ printf "%s-%s-stripprefix@kubernetescrd" .Release.Namespace (include "nebrains-authz.fullname" .) }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - secretName: {{ .Values.tls.secretName }}
+      hosts:
+        - {{ .Values.host | quote }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - pathType: Prefix
+            path: {{ .Values.authPathPrefix | quote }}
+            backend:
+              service:
+                name: {{ include "nebrains-authz.oauth2proxy.fullname" . }}
+                port:
+                  number: 4180
+---
+# Main ingress: the guarded upstream, gated by the ForwardAuth middleware.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "nebrains-authz.fullname" . }}-main
+  labels:
+    {{- include "nebrains-authz.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      {{ printf "%s-%s-fwd-auth@kubernetescrd" .Release.Namespace (include "nebrains-authz.fullname" .) }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - secretName: {{ .Values.tls.secretName }}
+      hosts:
+        - {{ .Values.host | quote }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - pathType: Prefix
+            path: {{ .Values.appPath | quote }}
+            backend:
+              service:
+                name: {{ .Values.upstream.service }}
+                port:
+                  number: {{ .Values.upstream.port }}
+{{- end }}
