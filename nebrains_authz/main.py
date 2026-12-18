@@ -167,8 +167,9 @@ def authorize(who: Identity, method: str, path: str) -> bool:
 async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     try:
         who, cookies = await authenticate(request, client_tuple)
+        logger.debug("authenticated: %s", who.user)
     except Unauthenticated as e:
-        logger.info("authz denied (unauthenticated): %s", e)
+        logger.debug("unauthenticated: %s", e)
         # Traefik mode
         if NEBRAINS_AUTHZ_SIGNIN_URL:
             rd = (f'{request.headers.get("x-forwarded-proto","https")}://'
@@ -181,7 +182,10 @@ async def authz(request: Request, client_tuple: EBClientsDep) -> Response:
     method = request.headers.get("x-original-method", "")
     path = request.headers.get("x-original-path", "")
     if not authorize(who, method, path):
+        logger.info("not authorized %s", who.user)
         return forbidden_response()
+    
+    logger.info("authorized %s", who.user)
 
     resp = Response(status_code=200)
     resp.headers["X-User"] = who.user
